@@ -372,6 +372,55 @@ class StandardCheckoutClientTest extends BaseTestCase
         );
     }
 
+    public function testVerifyCallbackResponseAcceptsAnyHeaderNameCase(): void
+    {
+        $callbackData = TestDataProvider::getCallbackData();
+        $signature = $callbackData['headers']['authorization'];
+
+        foreach (['authorization', 'Authorization', 'AUTHORIZATION'] as $headerName) {
+            $response = $this->client->verifyCallbackResponse(
+                [$headerName => $signature],
+                json_encode($callbackData['body']),
+                $callbackData['credentials']['username'],
+                $callbackData['credentials']['password']
+            );
+
+            $this->assertInstanceOf(CallbackResponse::class, $response);
+        }
+    }
+
+    public function testVerifyCallbackResponseRejectsMissingAuthorizationHeader(): void
+    {
+        $this->expectException(PhonePeException::class);
+        $this->expectExceptionMessage('Invalid callback');
+
+        $callbackData = TestDataProvider::getCallbackData();
+
+        $this->client->verifyCallbackResponse(
+            [],
+            json_encode($callbackData['body']),
+            $callbackData['credentials']['username'],
+            $callbackData['credentials']['password']
+        );
+    }
+
+    public function testVerifyCallbackResponseRejectsTamperedSignature(): void
+    {
+        $this->expectException(PhonePeException::class);
+        $this->expectExceptionMessage('Invalid callback');
+
+        $callbackData = TestDataProvider::getCallbackData();
+        $signature = $callbackData['headers']['authorization'];
+        $tampered = ($signature[0] === 'a' ? 'b' : 'a') . substr($signature, 1);
+
+        $this->client->verifyCallbackResponse(
+            ['Authorization' => $tampered],
+            json_encode($callbackData['body']),
+            $callbackData['credentials']['username'],
+            $callbackData['credentials']['password']
+        );
+    }
+
     public function testGetAuthHeadersToken(): void
     {
         // Create a fresh client with a clean mock for this specific test
